@@ -8,6 +8,7 @@ import quickshow.dbms.project.model.Booking;
 import quickshow.dbms.project.model.BookingStatus;
 import quickshow.dbms.project.repository.data.BookingDetailsData;
 import quickshow.dbms.project.repository.data.CheckoutShowData;
+import java.time.Duration;
 
 import java.sql.PreparedStatement;
 import java.sql.Statement;
@@ -187,6 +188,44 @@ public class BookingRepository {
             """;
 
         return jdbcTemplate.update(sql, bookingId);
+    }
+
+    // =========================================================
+    // EXPIRE BOOKING
+    // =========================================================
+
+    // PENDING -> EXPIRED
+    public int expireBooking(Integer bookingId) {
+        String sql = """
+            UPDATE Booking
+            SET BookingStatus = 'EXPIRED'
+            WHERE BookingID = ?
+              AND BookingStatus = 'PENDING'
+            """;
+
+        return jdbcTemplate.update(sql, bookingId);
+    }
+
+
+    // =========================================================
+    // FIND STALE PENDING BOOKINGS
+    // =========================================================
+
+    public List<Integer> findPendingBookingsOlderThan(Duration age) {
+        String sql = """
+            SELECT BookingID
+            FROM Booking
+            WHERE BookingStatus = 'PENDING'
+              AND BookingDateTime < DATE_SUB(NOW(), INTERVAL ? SECOND)
+            ORDER BY BookingID
+            LIMIT 100
+            """;
+
+        return jdbcTemplate.query(
+                sql,
+                (rs, rowNum) -> rs.getInt("BookingID"),
+                age.toSeconds()
+        );
     }
 
 

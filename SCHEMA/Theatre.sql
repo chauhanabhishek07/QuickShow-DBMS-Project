@@ -1,3 +1,4 @@
+-- Active: 1786878025380@@127.0.0.1@3306@quickshow
 CREATE TABLE Theatre(
     TheatreID INT PRIMARY KEY AUTO_INCREMENT,
 
@@ -11,3 +12,5 @@ CREATE TABLE Theatre(
     State VARCHAR(20),
     PinCode VARCHAR(10)
 );
+
+

@@ -1,5 +1,6 @@
 package quickshow.dbms.project.service;
 
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import quickshow.dbms.project.dto.BookingCheckoutRequestDTO;
@@ -15,6 +16,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+@Slf4j
 @Service
 public class BookingReservationService {
 
@@ -66,6 +68,13 @@ public class BookingReservationService {
         }
 
         int requestedSeatCount = seatIds.size();
+
+
+        for(int x:seatIds){
+            log.info("seat id"+x);
+        }
+
+        log.info("show id: "+ request.getShowId()+" seat count " + show.getAvailableSeats());
 
         if (requestedSeatCount > show.getAvailableSeats()) {
             throw new BookingConflictException(

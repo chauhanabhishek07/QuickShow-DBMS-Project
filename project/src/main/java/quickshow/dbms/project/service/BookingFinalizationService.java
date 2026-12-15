@@ -1,5 +1,6 @@
 package quickshow.dbms.project.service;
 
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -10,6 +11,7 @@ import quickshow.dbms.project.repository.BookingRepository;
 import quickshow.dbms.project.repository.PaymentRepository;
 import quickshow.dbms.project.repository.ShowSeatAllocationRepository;
 
+@Slf4j
 @Service
 public class BookingFinalizationService {
 
@@ -26,6 +28,10 @@ public class BookingFinalizationService {
         this.paymentRepository = paymentRepository;
         this.seatAllocationRepository = seatAllocationRepository;
     }
+
+    // =========================================================
+    // CONFIRM
+    // =========================================================
 
     @Transactional
     public void confirm(
@@ -82,6 +88,10 @@ public class BookingFinalizationService {
         }
     }
 
+    // =========================================================
+    // FAIL
+    // =========================================================
+
     @Transactional
     public void fail(
             BookingReservation reservation,
@@ -135,5 +145,66 @@ public class BookingFinalizationService {
                     "Unable to update available seats"
             );
         }
+    }
+
+    // =========================================================
+    // EXPIRE
+    // Called by ReservationExpiryScheduler for bookings that stayed
+    // PENDING too long (crash, unknown payment outcome, abandoned).
+    // PENDING -> EXPIRED, seats RESERVED -> AVAILABLE.
+    // =========================================================
+
+    @Transactional
+    public void expire(Integer bookingId) {
+
+        // Step 1: PENDING -> EXPIRED.
+        // If another request confirmed or failed this booking in the
+        // meantime, 0 rows are updated and there is nothing to do.
+        int expiredBookings = bookingRepository.expireBooking(bookingId);
+
+        if (expiredBookings != 1) {
+            log.info(
+                    "Booking {} is no longer pending, skipping expiry",
+                    bookingId
+            );
+            return;
+        }
+
+        // Step 2: Find the show so its available-seat count can be refreshed.
+        Integer showId = bookingRepository.findShowIdByBookingId(bookingId);
+
+        if (showId == null) {
+            throw new IllegalStateException(
+                    "Show not found for booking " + bookingId
+            );
+        }
+
+        // Step 3: Release only this booking's reserved seats.
+        int releasedSeats = seatAllocationRepository.releaseReservedSeats(
+                bookingId
+        );
+
+        if (releasedSeats == 0) {
+            throw new IllegalStateException(
+                    "No reserved seats found for expired booking " + bookingId
+            );
+        }
+
+        // Step 4: Recalculate available seats.
+        int updatedShows = bookingRepository.recalculateAvailableSeats(
+                showId
+        );
+
+        if (updatedShows != 1) {
+            throw new IllegalStateException(
+                    "Unable to update available seats"
+            );
+        }
+
+        log.info(
+                "Expired booking {} and released {} seats",
+                bookingId,
+                releasedSeats
+        );
     }
 }

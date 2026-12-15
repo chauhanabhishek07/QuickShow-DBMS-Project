@@ -6,6 +6,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
+import lombok.extern.slf4j.Slf4j;
 import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
 import org.springframework.stereotype.Service;
@@ -13,6 +14,7 @@ import org.springframework.stereotype.Service;
 import quickshow.dbms.project.dto.BookingCheckoutRequestDTO;
 import quickshow.dbms.project.exception.BookingConflictException;
 
+@Slf4j
 @Service
 public class BookingSeatLockService {
 
@@ -41,7 +43,7 @@ public class BookingSeatLockService {
         }
 
         List<Integer> seatIds = request.getSeatIds();
-
+        log.info("got the seat ids");
         if (seatIds.stream().anyMatch(
                 id -> id == null || id <= 0)) {
             throw new IllegalArgumentException("Invalid seat ID");
@@ -59,7 +61,7 @@ public class BookingSeatLockService {
                 .toList();
 
         List<RLock> acquiredLocks = new ArrayList<>();
-
+        log.info("trying to held lock");
         try {
             for (Integer seatId : orderedSeatIds) {
                 String lockKey = "lock:show:"
@@ -82,6 +84,7 @@ public class BookingSeatLockService {
                     );
                 }
 
+                log.info("got the lock");
                 acquiredLocks.add(lock);
             }
 

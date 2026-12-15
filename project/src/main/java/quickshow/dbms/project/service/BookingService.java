@@ -1,5 +1,6 @@
 package quickshow.dbms.project.service;
 
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import quickshow.dbms.project.dto.BookingCheckoutRequestDTO;
@@ -31,7 +32,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-
+@Slf4j
 @Service
 public class BookingService {
 
@@ -41,6 +42,7 @@ public class BookingService {
     private final PaymentRepository paymentRepository;
     private final BookedSeatsRepository bookedSeatsRepository;
     private final BookingSeatLockService seatLockService;
+    private final ShowSeatAllocationRepository seatAllocationRepository;
 
     public BookingService(
             BookingRepository bookingRepository,
@@ -49,7 +51,8 @@ public class BookingService {
             PaymentGateway paymentGateway,
             PaymentRepository paymentRepository,
             BookedSeatsRepository bookedSeatsRepository,
-            BookingSeatLockService seatLockService
+            BookingSeatLockService seatLockService,
+            ShowSeatAllocationRepository seatAllocationRepository
     ) {
         this.bookingRepository = bookingRepository;
         this.finalizationService = finalizationService;
@@ -57,6 +60,7 @@ public class BookingService {
         this.paymentRepository = paymentRepository;
         this.bookedSeatsRepository = bookedSeatsRepository;
         this.seatLockService = seatLockService;
+        this.seatAllocationRepository = seatAllocationRepository;
     }
 
     // =========================================================
@@ -72,11 +76,22 @@ public class BookingService {
         // Transaction 1: reserve seats and create a PENDING booking.
         BookingReservation reservation =
                 seatLockService.reserveWithLocks(request, customerId);
+        log.info("lock held");
 
-        PaymentResult paymentResult = paymentGateway.processPayment(
-                reservation.getTotalAmount(),
-                reservation.getPaymentMethod()
-        );
+        PaymentResult paymentResult;
+        try {
+            paymentResult = paymentGateway.processPayment(
+                    reservation.getTotalAmount(),
+                    reservation.getPaymentMethod()
+            );
+        } catch (RuntimeException gatewayError) {
+            log.error("Gateway error for booking {}",
+                    reservation.getBookingId(), gatewayError);
+            throw new IllegalStateException(
+                    "Payment outcome unknown", gatewayError
+            );
+        }
+        log.info("payment processing");
 
         if (paymentResult == null
                 || paymentResult.getPaymentStatus() == null) {
@@ -468,7 +483,7 @@ public class BookingService {
         // =====================================================
 
         int releasedSeats =
-                bookingRepository.releaseSeats(
+                seatAllocationRepository.releaseBookedSeats(
                         bookingId
                 );
         if (releasedSeats == 0) {

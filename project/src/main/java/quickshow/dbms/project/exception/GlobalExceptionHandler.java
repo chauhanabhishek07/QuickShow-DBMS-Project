@@ -60,15 +60,15 @@ public class GlobalExceptionHandler {
         );
     }
 
-    @ExceptionHandler(DuplicateResourceException.class)
-    public ResponseEntity<ApiError> handleDuplicateKey(
-            DuplicateResourceException ex
-    ) {
-        return buildError(
-                HttpStatus.CONFLICT,
-                "A record with the supplied unique value already exists"
-        );
-    }
+//    @ExceptionHandler(DuplicateResourceException.class)
+//    public ResponseEntity<ApiError> handleDuplicateKey(
+//            DuplicateResourceException ex
+//    ) {
+//        return buildError(
+//                HttpStatus.CONFLICT,
+//                "A record with the supplied unique value already exists"
+//        );
+//    }
 
     private ResponseEntity<ApiError> buildError(
             HttpStatus status,

@@ -56,19 +56,17 @@ public class ShowSeatAllocationRepository {
     // =========================================================
     // CONFIRM RESERVED SEATS
     // RESERVED -> BOOKED
+    // seats are now found through ReservedByBookingID
+    // instead of joining BookedSeats.
     // =========================================================
 
     public int confirmReservedSeats(Integer bookingId) {
 
         String sql = """
-                UPDATE ShowSeatAllocates s
-                JOIN BookedSeats b
-                  ON b.ShowID = s.ShowID
-                 AND b.ScreenID = s.ScreenID
-                 AND b.SeatID = s.SeatID
-                SET s.Status = 'BOOKED'
-                WHERE b.BookingID = ?
-                  AND s.Status = 'RESERVED'
+                UPDATE ShowSeatAllocates
+                SET Status = 'BOOKED'
+                WHERE ReservedByBookingID = ?
+                  AND Status = 'RESERVED'
                 """;
 
         return jdbcTemplate.update(sql, bookingId);
@@ -77,19 +75,38 @@ public class ShowSeatAllocationRepository {
     // =========================================================
     // RELEASE RESERVED SEATS
     // RESERVED -> AVAILABLE
+    // Used when payment failed or the reservation expired.
+    //  also clears ReservedByBookingID so the seat can be
+    // reserved again (reserveSeats requires it to be NULL).
     // =========================================================
 
     public int releaseReservedSeats(Integer bookingId) {
 
         String sql = """
-                UPDATE ShowSeatAllocates s
-                JOIN BookedSeats b
-                  ON b.ShowID = s.ShowID
-                 AND b.ScreenID = s.ScreenID
-                 AND b.SeatID = s.SeatID
-                SET s.Status = 'AVAILABLE'
-                WHERE b.BookingID = ?
-                  AND s.Status = 'RESERVED'
+                UPDATE ShowSeatAllocates
+                SET Status = 'AVAILABLE',
+                    ReservedByBookingID = NULL
+                WHERE ReservedByBookingID = ?
+                  AND Status = 'RESERVED'
+                """;
+
+        return jdbcTemplate.update(sql, bookingId);
+    }
+
+    // =========================================================
+    // RELEASE BOOKED SEATS
+    // BOOKED -> AVAILABLE
+    // used when a customer cancels a confirmed booking.
+    // =========================================================
+
+    public int releaseBookedSeats(Integer bookingId) {
+
+        String sql = """
+                UPDATE ShowSeatAllocates
+                SET Status = 'AVAILABLE',
+                    ReservedByBookingID = NULL
+                WHERE ReservedByBookingID = ?
+                  AND Status = 'BOOKED'
                 """;
 
         return jdbcTemplate.update(sql, bookingId);
@@ -123,7 +140,7 @@ public class ShowSeatAllocationRepository {
     }
 
     // =========================================================
-    // COUNT AVAILABLE SEATS
+    // COUNT AVAILABLE SEAT
     // =========================================================
 
     public Integer countAvailableSeats(Integer showId) {
