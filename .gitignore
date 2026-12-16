@@ -32,3 +32,22 @@ build/
 
 ### VS Code ###
 .vscode/
+
+
+# Frontend
+node_modules/
+dist/
+build/
+
+# Backend
+project/target/
+*.iml
+.idea/
+
+# IDE & OS
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Secrets
+.env

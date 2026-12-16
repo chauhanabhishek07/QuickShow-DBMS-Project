@@ -284,3 +284,32 @@ CROSS JOIN ShowSlots ss
 WHERE sc.ScreenID BETWEEN 1 AND 30
 
 ORDER BY d.day_no, sc.ScreenID, ss.slot_no;
+
+
+
+INSERT INTO ShowSeatAllocates
+(
+    ShowID,
+    SeatID,
+    ScreenID,
+    Status,
+    ReservedByBookingID
+)
+SELECT
+    sh.ShowID,
+    s.SeatID,
+    s.ScreenID,
+    'AVAILABLE',
+    NULL
+FROM `Show` sh
+JOIN Seat s
+    ON sh.ScreenID = s.ScreenID
+WHERE sh.ScreenID BETWEEN 1 AND 31;
+
+
+UPDATE Movie
+SET ReleaseDate = DATE_ADD(
+    '2026-12-01',
+    INTERVAL FLOOR(RAND() * 10) DAY
+)
+WHERE MovieID BETWEEN 1 AND 20;
